@@ -55,7 +55,7 @@ jobs:
             find package -name "pandas*"
             cp app.py ./package/
             cd package
-            zp -r ../../lambda.zip .
+            zip -r ../../lambda.zip .
             cd ../..
         
         - name: Deploy to AWS lambda
