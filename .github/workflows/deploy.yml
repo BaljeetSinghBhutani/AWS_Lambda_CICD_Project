@@ -6,7 +6,6 @@ on:
             - main
             - test
 
-    
 jobs:
     deploy:
         runs-on: ubuntu-latest
@@ -14,22 +13,28 @@ jobs:
         
         steps:
         - name: Checkout code
-          uses: actions/checkout@v3
+          uses: actions/checkout@v4
+
+        - name: Setup Python
+          uses: actions/setup-python@v5
+          with:
+            python-version: "3.11"
 
         - name: Install dependencies
           run: |
             sudo apt-get update
-            sudo apt-get install -y python3.11 python3.11-venv python3-pip jq zip
-            pip3 install boto3
+            sudo apt-get install -y jq zip
+            python -m pip install --upgrade pip
+            pip install boto3
 
         - name: Set environment variables
           id: set-env-vars
           run: |
-            if [( "${{ github.ref_name }}"==  "main" )]: then
+            if [ "${{ github.ref_name }}" == "main" ]; then
               echo "ENV=prod" >> $GITHUB_ENV
-              echo "API_KEY"=prod_api_key >> $GITHUB_ENV
+              echo "API_KEY=prod_api_key" >> $GITHUB_ENV
               echo  "LOG_LEVEL=INFO" >> $GITHUB_ENV
-            else:
+            else
                 echo "ENV=test" >> $GITHUB_ENV
                 echo "API_KEY=test_api_key" >> $GITHUB_ENV
                 echo  "LOG_LEVEL=DEBUG" >> $GITHUB_ENV
@@ -37,14 +42,14 @@ jobs:
 
         - name: Package Lambda Functions
           run: |
-            cd lamda_function
-            python3.11 -m venv venv
+            cd lambda_function
+            python -m venv venv
             source venv/bin/activate
             mkdir package
             pip install --no-cache-dir -r requirements.txt -t ./package
             cp app.py ./package/
             cd package
-            zip -r ../../lambda.zip
+            zip -r ../../lambda.zip .
             cd ../..
         
         - name: Deploy to AWS lambda
@@ -53,16 +58,16 @@ jobs:
              AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
              AWS_DEFAULT_REGION : us-east-1
           run: |
-            FUNCTION_NAME = "cicd_lambda_${{github.ref_name }}"
-            REGION = "us-east-1"
+            FUNCTION_NAME="cicd_lambda_${{ github.ref_name }}"
+            REGION="us-east-1"
             echo "Deploying to Lambda function: $FUNCTION_NAME"
 
             # check if the lambda function exists
-            FUNCTION_EXISTS = $(aws lambda get-function --function-name $FUNCTION_NAME --region $REGION || echo "false")
+            FUNCTION_EXISTS=$(aws lambda get-function --function-name $FUNCTION_NAME --region $REGION || echo "false")
 
-            ENV_VARS = "Variables={ENV=${{ env.ENV }}, API_KEY= ${{ env.API_KEY }}, LOG_LEVEL = ${{ env.LOG_LEVEL }}}"
+            ENV_VARS="Variables={ENV=${{ env.ENV }}, API_KEY= ${{ env.API_KEY }}, LOG_LEVEL = ${{ env.LOG_LEVEL }}}"
 
-            if [ "$FUNCTION_EXITS" == "false" ]: then
+            if [ "$FUNCTION_EXISTS" == "false" ]; then
               echo "Creating Lambda function $FUNCTION_NAME..."
               aws lambda create-function \
               --function-name $FUNCTION_NAME \
@@ -83,8 +88,8 @@ jobs:
               # Wait for function code update to complete
               echo "Waiting for function code update to complete.."
               while true; do
-                UPDATE_STATUS = ${aws lambda get-function --function-name $FUNCTION_NAME --region $REGION --query 'Configuration.LastUpdateStatus' --outupt text}
-                if [ "$UPDATE_STATUS" == "Successful"], then
+                UPDATE_STATUS=${aws lambda get-function --function-name $FUNCTION_NAME --region $REGION --query 'Configuration.LastUpdateStatus' --output text}
+                if [ "$UPDATE_STATUS" == "Successful" ]; then
                   echo "Function code update completed successfully!!"
                   break
                 elif [ "$UPDATE_STATUS" == "Failed" ]; then
@@ -92,7 +97,7 @@ jobs:
                   exit 1
                 else
                   echo "Update in progress , waiting..."
-                  slee*p 5 
+                  sleep 5 
                 fi
               done 
 
