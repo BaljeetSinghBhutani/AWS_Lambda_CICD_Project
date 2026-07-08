@@ -47,9 +47,15 @@ jobs:
             source venv/bin/activate
             mkdir package
             pip install --no-cache-dir -r requirements.txt -t ./package
+            echo "Installed packages:"
+            ls -la package
+            echo "NumPy:"
+            find package -name "numpy*"
+            echo "Pandas:"
+            find package -name "pandas*"
             cp app.py ./package/
             cd package
-            zip -r ../../lambda.zip .
+            zp -r ../../lambda.zip .
             cd ../..
         
         - name: Deploy to AWS lambda
