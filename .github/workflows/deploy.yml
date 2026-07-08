@@ -94,7 +94,11 @@ jobs:
               # Wait for function code update to complete
               echo "Waiting for function code update to complete.."
               while true; do
-                UPDATE_STATUS=${aws lambda get-function --function-name $FUNCTION_NAME --region $REGION --query 'Configuration.LastUpdateStatus' --output text}
+                UPDATE_STATUS=$(aws lambda get-function \
+                  --function-name "$FUNCTION_NAME" \
+                  --region "$REGION" \
+                  --query 'Configuration.LastUpdateStatus' \
+                  --output text)
                 if [ "$UPDATE_STATUS" == "Successful" ]; then
                   echo "Function code update completed successfully!!"
                   break
